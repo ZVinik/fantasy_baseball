@@ -45,16 +45,24 @@ convert_schedule <- function(df, format = 'old') {
     )
     
   }
-  
+
+}
+
+pick_winner <- function(x, cond) {
+  cond[is.na(cond)] <- FALSE
+  if (sum(cond) == 1) {
+    x[cond]
+  } else {
+    NA
+  }
 }
 
 
 
 
-summarise_season <- function(season, format, history_url, rs_bounds_old) {
+summarise_season <- function(season, format, history_url, rs_bounds_old, old_managers) {
   df_start <- read_csv('data/df_start.csv')
-  old_managers <- read_sheet(history_url, 'Managers')
-  
+
   if(format == 'new') {
     teams <- read_csv(glue('data/stats/{season}/teams_{season}.csv'))
     schedule <- read_csv(glue('data/stats/{season}/schedule_{season}.csv'))
@@ -85,10 +93,10 @@ summarise_season <- function(season, format, history_url, rs_bounds_old) {
       head(2) %>% 
       convert_schedule('new') %>% 
       mutate('game_id' = c('champ', 'third', 'champ', 'third')) %>% 
-      summarise('champion' = team[team_score > opp_score & game_id == 'champ'],
-                'runner_up' = team[team_score < opp_score & game_id == 'champ'],
-                'third' = team[team_score > opp_score & game_id == 'third'],
-                'fourth' = team[team_score < opp_score & game_id == 'third'])
+      summarise('champion' = pick_winner(team, team_score > opp_score & game_id == 'champ'),
+                'runner_up' = pick_winner(team, team_score < opp_score & game_id == 'champ'),
+                'third' = pick_winner(team, team_score > opp_score & game_id == 'third'),
+                'fourth' = pick_winner(team, team_score < opp_score & game_id == 'third'))
     
     season_stats <- 
       season_stats %>% 
@@ -135,10 +143,10 @@ summarise_season <- function(season, format, history_url, rs_bounds_old) {
       convert_schedule('old') %>% 
       mutate('game_id' = c('champ', 'third', 'champ', 'third')) %>% 
       left_join(old_managers, by = c('team', 'season')) %>% 
-      summarise('champion' = team_id[team_score > opp_score & game_id == 'champ'],
-                'runner_up' = team_id[team_score < opp_score & game_id == 'champ'],
-                'third' = team_id[team_score > opp_score & game_id == 'third'],
-                'fourth' = team_id[team_score < opp_score & game_id == 'third'])
+      summarise('champion' = pick_winner(team_id, team_score > opp_score & game_id == 'champ'),
+                'runner_up' = pick_winner(team_id, team_score < opp_score & game_id == 'champ'),
+                'third' = pick_winner(team_id, team_score > opp_score & game_id == 'third'),
+                'fourth' = pick_winner(team_id, team_score < opp_score & game_id == 'third'))
     
     season_stats <- 
       season_stats %>% 
@@ -159,10 +167,9 @@ summarise_season <- function(season, format, history_url, rs_bounds_old) {
   
 }
 
-get_schedule <- function(season, format, history_url, rs_bounds_old) {
+get_schedule <- function(season, format, history_url, rs_bounds_old, old_managers) {
   df_start <- read_csv('data/df_start.csv')
-  old_managers <- read_sheet(history_url, 'Managers')
-  
+
   if(format == 'old') {
     schedule <- read_sheet(history_url, sheet = as.character(season))
     schedule <- 
@@ -226,8 +233,8 @@ update_league_history <- function(season_max) {
   
   
   
-  old_stats <- map_dfr(2015:2019, summarise_season, 'old', history_url, rs_bounds_old)
-  new_stats <- map_dfr(2020:season_max, summarise_season, 'new', history_url, rs_bounds_old)
+  old_stats <- map_dfr(2015:2019, summarise_season, 'old', history_url, rs_bounds_old, old_managers)
+  new_stats <- map_dfr(2020:season_max, summarise_season, 'new', history_url, rs_bounds_old, old_managers)
   
   league_history <- bind_rows(old_stats, new_stats) 
   write_csv(league_history, 'data/stats/league_history.csv')
@@ -245,8 +252,9 @@ update_win_loss_matrix <- function(season_max) {
   
   df_managers <- read_csv('data/stats/manager_history.csv')
   history_url <- 'https://docs.google.com/spreadsheets/d/1teUNQArj8mCKb5Ukctp5b9nFKFX8GHMjDJHbPUNcfV8'
-  old_stats <- map_dfr(2015:2019, get_schedule, 'old', history_url, rs_bounds_old)
-  new_stats <- map_dfr(2020:season_max, get_schedule, 'new', history_url, rs_bounds_old)
+  old_managers <- read_sheet(history_url, 'Managers')
+  old_stats <- map_dfr(2015:2019, get_schedule, 'old', history_url, rs_bounds_old, old_managers)
+  new_stats <- map_dfr(2020:season_max, get_schedule, 'new', history_url, rs_bounds_old, old_managers)
   
   df_results <- 
     bind_rows(old_stats, new_stats) %>% 
