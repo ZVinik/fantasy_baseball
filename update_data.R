@@ -475,6 +475,8 @@ df_rp_penalty <-
   ### IL Days
   filter(!(matchup_id == 6 & player == 'Erik Miller')) %>%
   filter(!(matchup_id == 9 & player == 'Garrett Whitlock')) %>%
+  filter(!(matchup_id == 14 & player == 'Brad Lord')) %>%
+  filter(!(matchup_id == 20 & player == 'Mitch Farris')) %>%
   # filter(!(matchup_id == 19 & player == 'Hunter Brown')) %>% 
   mutate('stint' = map2_dbl(player_id, scoring_period_id, ~min(trans_log$stint[trans_log$player_id == .x & trans_log$end >= .y]))) %>% 
   group_by(team, matchup_id, scoring_period_id) %>% 
@@ -522,6 +524,7 @@ team_points <-
     matchup_id == 1 & params$season == 2026 ~ 11/7,
     matchup_id == 1 & params$season == 2025 ~ 4/7,
     matchup_id == 14 & params$season < 2024 ~ 10/7,
+    matchup_id == 15 & params$season == 2026 ~ 10/7,
     matchup_id == 16 & params$season >= 2024 ~ 10/7,
     matchup_id > n_games ~ 0.5,
     (matchup_id == params$matchup_id) & (wday(Sys.Date()) == 2) ~ 1,
@@ -531,6 +534,7 @@ team_points <-
     matchup_id == 1 & params$season == 2026 ~ total_points * 7/11,
     matchup_id == 1 & params$season == 2025 ~ total_points * 7/4,
     matchup_id == 14 & params$season < 2024 ~ total_points * 7/10,
+    matchup_id == 15 & params$season == 2026 ~ total_points * 7/10,
     matchup_id == 16 & params$season >= 2024 ~ total_points * 7/10,
     matchup_id > n_games ~ total_points * 7/14,
     (matchup_id == params$matchup_id) & (wday(Sys.Date()) == 2) ~ total_points,
@@ -540,6 +544,7 @@ team_points <-
     matchup_id == 1 & params$season == 2026 ~ batting_points * 7/11,
     matchup_id == 1 & params$season == 2025 ~ batting_points * 7/4,
     matchup_id == 14 & params$season < 2024 ~ batting_points * 7/10,
+    matchup_id == 15 & params$season == 2026 ~ batting_points * 7/10,
     matchup_id == 16 & params$season >= 2024 ~ batting_points * 7/10,
     matchup_id > n_games ~ batting_points * 7/14,
     (matchup_id == params$matchup_id) & (wday(Sys.Date()) == 2) ~ batting_points,
@@ -550,6 +555,7 @@ team_points <-
     matchup_id == 1 & params$season == 2026 ~ pitching_points * 7/11,
     matchup_id == 1 & params$season == 2025 ~ pitching_points * 7/4,
     matchup_id == 14 & params$season < 2024 ~ pitching_points * 7/10,
+    matchup_id == 15 & params$season == 2026 ~ pitching_points * 7/10,
     matchup_id == 16 & params$season >= 2024 ~ pitching_points * 7/10,
     matchup_id > n_games ~ pitching_points * 7/14,
     (matchup_id == params$matchup_id) & (wday(Sys.Date()) == 2) ~ pitching_points,
@@ -561,6 +567,7 @@ team_points <-
     matchup_id == 1 & params$season == 2026 ~ sp_points * 7/11,
     matchup_id == 1 & params$season == 2025 ~ sp_points * 7/4,
     matchup_id == 14 & params$season < 2024 ~ sp_points * 7/10,
+    matchup_id == 15 & params$season == 2026 ~ sp_points * 7/10,
     matchup_id == 16 & params$season >= 2024 ~ sp_points * 7/10,
     matchup_id > n_games ~ sp_points * 7/14,
     (matchup_id == params$matchup_id) & (wday(Sys.Date()) == 2) ~ sp_points,
@@ -572,6 +579,7 @@ team_points <-
     matchup_id == 1 & params$season == 2026 ~ rp_points * 7/11,
     matchup_id == 1 & params$season == 2025 ~ rp_points * 7/4,
     matchup_id == 14 & params$season < 2024 ~ rp_points * 7/10,
+    matchup_id == 15 & params$season == 2026 ~ rp_points * 7/10,
     matchup_id == 16 & params$season >= 2024 ~ rp_points * 7/10,
     matchup_id > n_games ~ rp_points * 7/14,
     (matchup_id == params$matchup_id) & (wday(Sys.Date()) == 2) ~ rp_points,
@@ -827,14 +835,14 @@ if(params$matchup_id > 1) {
 names(team_mus) <- sort(unique(team_points$team))
 names(team_sigmas) <- sort(unique(team_points$team))
 
-na_ix <- 
-  (schedule$matchup_id > params$matchup_id) | (wday(Sys.Date()) == 2 & hour(Sys.Date()) < 12 & (schedule$matchup_id >= params$matchup_id))
+na_ix <-
+  (schedule$matchup_id > params$matchup_id) | (wday(Sys.Date()) == 2 & hour(Sys.time()) < 12 & (schedule$matchup_id >= params$matchup_id))
 
 
 df_sims <- future_map_dfr(1:params$nsims, sim_season, .options = furrr_options(seed = 12))
 
 ### Edit Current Week
-if(!(wday(Sys.Date()) == 2 & hour(Sys.Date()) < 20)) {
+if(!(wday(Sys.Date()) == 2 & hour(Sys.time()) < 20)) {
   df_sims[df_sims$matchup_id == params$matchup_id,] <- edit_wp(df_sims, df_wp, team_mus, team_sigmas)
 }
 
@@ -860,23 +868,23 @@ df_sims <-
 write_csv(df_sims, 'data/playoff_odds/raw_sims.csv')
 
 if(params$matchup_id <= reg_season) {
-  x <- 
-    df_sims %>% 
-    filter(matchup_id <= reg_season) %>% 
-    group_by(team, division_id, sim_id, team_id) %>% 
-    summarise('wins' = sum(total_points > total_points_opp),
+  x <-
+    df_sims %>%
+    filter(matchup_id <= reg_season) %>%
+    group_by(team, division_id, sim_id, team_id) %>%
+    summarise('wins' = sum(total_points > total_points_opp) + 0.5 * sum(total_points == total_points_opp),
               'points' = sum(total_points),
-              'win_this_week' = as.numeric(total_points[matchup_id == params$matchup_id] > total_points_opp[matchup_id == params$matchup_id])) %>% 
+              'win_this_week' = as.numeric(total_points[matchup_id == params$matchup_id] > total_points_opp[matchup_id == params$matchup_id])) %>%
     ungroup()
 } else {
-  x <- 
-    df_sims %>% 
-    filter(matchup_id <= reg_season) %>% 
-    group_by(team, division_id, sim_id, team_id) %>% 
-    summarise('wins' = sum(total_points > total_points_opp),
-              'points' = sum(total_points)) %>% 
+  x <-
+    df_sims %>%
+    filter(matchup_id <= reg_season) %>%
+    group_by(team, division_id, sim_id, team_id) %>%
+    summarise('wins' = sum(total_points > total_points_opp) + 0.5 * sum(total_points == total_points_opp),
+              'points' = sum(total_points)) %>%
     ungroup()
-  
+
 }
 
 write_csv(x, 'data/playoff_odds/distributions.csv')
@@ -944,7 +952,7 @@ if(params$matchup_id == 1) {
 }
 
 ### Edit previous week if first day of matchup
-params$sim_match_id <- ifelse(!(wday(Sys.Date()) == 2 & hour(Sys.Date()) < 12), params$matchup_id, params$matchup_id - 1)
+params$sim_match_id <- ifelse(!(wday(Sys.Date()) == 2 & hour(Sys.time()) < 12), params$matchup_id, params$matchup_id - 1)
 read_csv(glue('data/playoff_odds/historical_playoff_odds_{params$season}.csv')) %>%
   filter(matchup_id != params$sim_match_id) %>%
   bind_rows(sim_results %>% mutate('matchup_id' = params$sim_match_id)) %>% 
