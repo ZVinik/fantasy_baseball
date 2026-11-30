@@ -149,7 +149,7 @@ p <-
   subplot(p_score, p_wp, nrows = 2, shareX = TRUE, titleY = TRUE, heights = c(0.6, 0.4)) %>%
   layout(title = glue('Matchup {mid}: {format(matchup_dates[1], "%b %d")} .. ',
                        '{format(matchup_dates[2], "%b %d")} -- running point total + win probability'),
-         xaxis2 = list(title = '', tickvals = day_ticks$seq_idx, ticktext = format(day_ticks$day, '%b %d')),
+         xaxis = list(title = '', tickvals = day_ticks$seq_idx, ticktext = format(day_ticks$day, '%b %d')),
          hovermode = 'closest', legend = list(orientation = 'h', y = -0.1))
 
 out_path <- file.path(data_dir, glue('timeline_matchup{mid}_viz.html'))
